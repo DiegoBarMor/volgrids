@@ -284,17 +284,18 @@ class Grid:
         new_xmax, new_ymax, new_zmax = new_max
         new_xres, new_yres, new_zres = new_res
 
+        new_x, new_y, new_z = np.ogrid[
+            new_xmin : new_xmax : complex(0, new_xres),
+            new_ymin : new_ymax : complex(0, new_yres),
+            new_zmin : new_zmax : complex(0, new_zres),
+        ]
         self.arr = vg.Math.interpolate_3d(
             x0 = np.linspace(self.xmin(), self.xmax(), self.xres()),
             y0 = np.linspace(self.ymin(), self.ymax(), self.yres()),
             z0 = np.linspace(self.zmin(), self.zmax(), self.zres()),
             data_0 = self.arr,
-            new_coords = np.mgrid[
-                new_xmin : new_xmax : complex(0, new_xres),
-                new_ymin : new_ymax : complex(0, new_yres),
-                new_zmin : new_zmax : complex(0, new_zres),
-            ].T
-        ).astype(vg.FLOAT_DTYPE)
+            new_x = new_x, new_y = new_y, new_z = new_z,
+        )
 
         self.box.min_coords = np.array([new_xmin, new_ymin, new_zmin])
         self.box.max_coords = np.array([new_xmax, new_ymax, new_zmax])

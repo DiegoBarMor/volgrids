@@ -5,8 +5,10 @@ import volgrids.smiffer as smf
 
 # //////////////////////////////////////////////////////////////////////////////
 class Trimmer:
-    def __init__(self, mm: "smf.MoleculeManager"):
+    def __init__(self, mm: "smf.MoleculeManager", box: "vg.Box" = None):
+        """`box` can be a chunk of `mm.box` (see `--chunks`); defaults to `mm.box`."""
         self.mm: "smf.MoleculeManager" = mm
+        self.box: vg.Box = mm.box if box is None else box
         self.cavfinder: smf.CavityFinder = smf.CavityFinder()
 
         self._mask_common: vg.Grid = None
@@ -51,6 +53,7 @@ class Trimmer:
         Trimming operations could be skipped if the only intention is to save the trimming/cavities grid.
         These method ensures that the necessary trimming operations are performed in this case.
         """
+        if self._should_run_mask_common(): self._run_common()
         if self._should_run_mask_specific(key): self._run_specific(dist = self._distances[key])
         if self._should_run_cavities(): self._run_cavities()
 
@@ -114,7 +117,7 @@ class Trimmer:
 
     # --------------------------------------------------------------------------
     def _run_common(self):
-        self._mask_common = vg.Grid(self.mm.box, dtype = bool)
+        self._mask_common = vg.Grid(self.box, dtype = bool)
         if vg.CFG.trim_faraway: self._trim_faraway()
         if vg.CFG.trim_sphere: self._trim_sphere()
         if vg.CFG.trim_rnds: self._trim_rnds()
@@ -123,7 +126,7 @@ class Trimmer:
     # --------------------------------------------------------------------------
     def _run_specific(self, dist: float):
         if self._mask_specific is None:
-            self._mask_specific = vg.Grid(self.mm.box, dtype = bool)
+            self._mask_specific = vg.Grid(self.box, dtype = bool)
         else:
             self._mask_specific.reset()
 
@@ -139,7 +142,7 @@ class Trimmer:
         if not vg.CFG.trim_cavities: return
 
         if self._mask_common is None:
-            self._mask_common = vg.Grid(self.mm.box, dtype = bool)
+            self._mask_common = vg.Grid(self.box, dtype = bool)
 
         self._mask_common.arr |= (self.cavfinder.grid.arr < vg.CFG.cav_threshold)
 
@@ -153,7 +156,7 @@ class Trimmer:
 
     # --------------------------------------------------------------------------
     def _trim_sphere(self):
-        coords = vg.Grid.init_coords_grid(self.mm.box).arr
+        coords = vg.Grid.init_coords_grid(self.box).arr # cog/radius below stay those of the whole box
         shifted_coords = coords - self.mm.get_cog()
         dist_from_cog = vg.Math.get_norm(shifted_coords)
         self._mask_common.arr[dist_from_cog > self.mm.get_radius()] = True

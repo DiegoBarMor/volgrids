@@ -39,3 +39,8 @@ python3 volgrids smiffer $fpdb/8eyv.pdb  -o $fout -a $fapbs/8eyv.pdb.mrc  -s  -1
 # cp "$fpdb/2o3v.pdb" "$fout/"
 # python3 volgrids smiffer $fpdb/2g5k.pdb -o $fout -s 3.476 27.8915 66.1055 15.0 -a $fapbs/2g5k.pdb.mrc # rna
 # python3 volgrids smiffer $fpdb/2o3v.pdb -o $fout -s 0.478 -7.3925 45.962  15.0 -a $fapbs/2o3v.pdb.mrc # rna
+
+### --chunks should give the same grids as the single-box run above
+mkdir -p $fout/chunks
+python3 volgrids smiffer $fpdb/1akx.pdb  -o $fout/chunks -a $fapbs/1akx.pdb.mrc  -s  -2.677  -4.466   -0.020   9.698 --pack --chunks 4
+python3 volgrids vgtools compare $fout/1akx.all.cmap $fout/chunks/1akx.all.cmap -t 1e-6; echo

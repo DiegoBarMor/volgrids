@@ -9,6 +9,7 @@
     ~sphere[s,sphere]1+.ANY
     ~residues[r,residues]1+.STR
     ~nproc[n,nproc]1.INT=1
+    ~nchunks[,chunks]1.INT=1
     ~pack[,pack]
 !fed
 
