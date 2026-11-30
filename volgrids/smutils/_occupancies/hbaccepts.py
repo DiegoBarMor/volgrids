@@ -17,12 +17,12 @@ class OgHBAccepts(smf._smifs_core.SmifHBonds):
         return smf.SmifHBAccepts.can_be_interactor(self, triplet)
 
     # --------------------------------------------------------------------------
-    def find_tail_head_positions(self, triplet: smf._smifs_core.Triplet) -> None:
+    def find_tail_head_positions(self, triplet: "smf._smifs_core.Triplet") -> None:
         ### OGs only use head position (acceptor site) --> no tail position needed
         triplet.set_pos_head()
 
     # --------------------------------------------------------------------------
-    def populate_grid(self, grid: vg.Grid) -> None:
+    def populate_grid(self, grid: "vg.Grid") -> None:
         """Populate grid with spherical accessibility regions."""
         grid.reset()
         for triplet in self._iter_triplets():

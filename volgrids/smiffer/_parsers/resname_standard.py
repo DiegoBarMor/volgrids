@@ -20,7 +20,7 @@ class ResnameStandard:
 
     # --------------------------------------------------------------------------
     @classmethod
-    def standardize_particle_group(cls, atoms: ms.ParticleGroup) -> None:
+    def standardize_particle_group(cls, atoms: "ms.ParticleGroup") -> None:
         atoms.set_resnames([
             cls.standardize_resname(resname) for resname in atoms.get_resnames()
         ])

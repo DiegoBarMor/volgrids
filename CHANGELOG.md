@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.3] - 2026-11-30
+- Updated `freyacli` and `molutils` vendors.
+- Quoted function annotations to prevent issues with Python 3.11.
+
+
 ## [1.1.2] - 2026-11-20
 - Fixed issue for hydrogen bond SMIFs where many residues were sometimes being ignored.
 - Updated `freyacli` and `molutils` vendors.

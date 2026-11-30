@@ -4,7 +4,7 @@ import volgrids as vg
 
 # //////////////////////////////////////////////////////////////////////////////
 class Kernel:
-    def __init__(self, radius, deltas, dtype, kop: vg.KOperation = vg.KOperation.ADD):
+    def __init__(self, radius, deltas, dtype, kop: "vg.KOperation" = vg.KOperation.ADD):
         ##### store kernel values
         self.kernel_res: np.ndarray = (np.ceil(radius / deltas) * 2 + 1).astype(int)
         self.deltas: np.ndarray = deltas
@@ -23,7 +23,7 @@ class Kernel:
 
 
     # --------------------------------------------------------------------------
-    def stamp(self, grid: vg.Grid, center_stamp_at: np.ndarray, multiply_by = None) -> None:
+    def stamp(self, grid: "vg.Grid", center_stamp_at: np.ndarray, multiply_by = None) -> None:
         ##### infer the position where to stamp the kernel at the big grid
         ##### the following numpy arrays are of dimension (3,)
         stamp_orig = center_stamp_at - self.deltas * self.kernel_res / 2

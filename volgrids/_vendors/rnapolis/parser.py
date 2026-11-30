@@ -7,7 +7,7 @@ from volgrids._vendors.rnapolis.common import ResidueAuth, ResidueLabel
 from volgrids._vendors.rnapolis.tertiary import Atom, Residue3D, Structure3D, BASE_ATOMS
 
 
-def read_3d_structure(path_pdb) -> Structure3D:
+def read_3d_structure(path_pdb) -> "Structure3D":
     """Read a PDB or mmCIF structure into a Structure3D object.
 
     The function auto-detects whether the input is mmCIF or PDB, parses atoms,
@@ -261,7 +261,7 @@ def detect_one_letter_name(atoms: List[Atom]) -> str:
     return items[0][0]
 
 
-def filter_clashing_atoms(atoms: List[Atom], clash_distance: float = 0.5) -> List[Atom]:
+def filter_clashing_atoms(atoms: List[Atom], clash_distance: float = 0.5) -> "List[Atom]":
     """Remove duplicate and clashing atoms, keeping the higher-occupancy ones.
 
     The function first deduplicates atoms by (label, auth, atom name) using

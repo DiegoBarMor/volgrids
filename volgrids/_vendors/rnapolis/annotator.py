@@ -55,7 +55,7 @@ def angle_between_vectors(
     return math.acos(numpy.dot(v1, v2) / numpy.linalg.norm(v1) / numpy.linalg.norm(v2))
 
 
-def detect_cis_trans(residue_i: Residue3D, residue_j: Residue3D) -> Optional[str]:
+def detect_cis_trans(residue_i: "Residue3D", residue_j: "Residue3D") -> Optional[str]:
     """
     Classify a base pair as cis or trans based on a torsion angle.
 

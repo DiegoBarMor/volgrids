@@ -40,7 +40,7 @@ class Trimmer:
 
 
     # --------------------------------------------------------------------------
-    def get_mask(self) -> vg.Grid|None:
+    def get_mask(self) -> "vg.Grid|None":
         """Returns the merged mask (if any) from the trimming operations."""
         return self._get_mask_merged()
 
@@ -103,7 +103,7 @@ class Trimmer:
 
 
     # --------------------------------------------------------------------------
-    def _get_mask_merged(self) -> vg.Grid|None:
+    def _get_mask_merged(self) -> "vg.Grid|None":
         if (self._mask_common is None) and (self._mask_specific is None): return
         if self._mask_specific is None: return self._mask_common
         if self._mask_common is None: return self._mask_specific
