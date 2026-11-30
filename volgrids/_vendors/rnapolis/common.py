@@ -308,7 +308,7 @@ class BaseInteractions:
             cni2label[cni] = residue3d.label
             cni2residue[cni] = residue3d
 
-        def unify_nt(nt: Residue) -> Residue:
+        def unify_nt(nt: "Residue") -> "Residue":
             if nt.auth is not None and nt.label is not None:
                 return nt
             cni = (nt.chain, nt.number, nt.icode or None)

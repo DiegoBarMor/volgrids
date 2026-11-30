@@ -19,18 +19,18 @@ class SmifHBonds(Smif, ABC):
 
     # --------------------------------------------------------------------------
     @abstractmethod
-    def can_be_interactor(self, triplet: Triplet) -> bool:
+    def can_be_interactor(self, triplet: "Triplet") -> bool:
         raise NotImplementedError()
 
 
     # --------------------------------------------------------------------------
     @abstractmethod
-    def find_tail_head_positions(self, triplet: Triplet) -> None:
+    def find_tail_head_positions(self, triplet: "Triplet") -> None:
         raise NotImplementedError()
 
 
     # --------------------------------------------------------------------------
-    def populate_grid(self, grid: vg.Grid) -> None:
+    def populate_grid(self, grid: "vg.Grid") -> None:
         grid.reset()
         for pos_interactor, vec_direction in self.iter_particles():
             self.kernel.recalculate_kernel(vec_direction, is_stacking = False)

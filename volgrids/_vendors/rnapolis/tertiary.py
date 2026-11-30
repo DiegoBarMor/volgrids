@@ -196,7 +196,7 @@ class Structure3D:
     sequence_by_entity: Dict[str, str] = field(default_factory=dict)
 
 
-def torsion_angle(a1: Atom, a2: Atom, a3: Atom, a4: Atom) -> float:
+def torsion_angle(a1: "Atom", a2: "Atom", a3: "Atom", a4: "Atom") -> float:
     """Calculates the torsion angle between four atoms."""
     v1 = a2.coordinates - a1.coordinates
     v2 = a3.coordinates - a2.coordinates

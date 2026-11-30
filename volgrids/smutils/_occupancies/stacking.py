@@ -12,7 +12,7 @@ class OgStacking(smf.SmifStacking):
         )
 
     # --------------------------------------------------------------------------
-    def populate_grid(self, grid: vg.Grid) -> None:
+    def populate_grid(self, grid: "vg.Grid") -> None:
         grid.reset()
         for atoms_plane in self.iter_particles():
             for atom in atoms_plane:

@@ -82,7 +82,7 @@ class Triplet:
 
     # ------------------------------------------------------------------------------
     @staticmethod
-    def _safe_cog(residue: ms.ParticleGroup|None, *atom_names: str) -> np.ndarray | None:
+    def _safe_cog(residue: "ms.ParticleGroup|None", *atom_names: str) -> np.ndarray | None:
         if residue is None: return
         atoms = residue.select_name(*atom_names)
         if len(atoms): return atoms.get_center_of_geometry()

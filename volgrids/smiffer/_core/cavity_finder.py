@@ -18,7 +18,7 @@ class CavityFinder:
 
 
     # --------------------------------------------------------------------------
-    def populate_cavities_grid(self, occupancy: vg.Grid):
+    def populate_cavities_grid(self, occupancy: "vg.Grid"):
         func: callable = self._find_cavities_naive_multi_pass \
             if vg.CFG.cav_npasses > 1 else self._find_cavities_naive
         self.grid = func(occupancy)
@@ -37,7 +37,7 @@ class CavityFinder:
 
     # --------------------------------------------------------------------------
     @classmethod
-    def _find_cavities_naive(cls, occupancy: vg.Grid) -> vg.Grid:
+    def _find_cavities_naive(cls, occupancy: "vg.Grid") -> "vg.Grid":
         arr: np.ndarray = occupancy.arr.astype(bool)
 
         ### STEP 1: find the occupancy surface with XOR
@@ -88,7 +88,7 @@ class CavityFinder:
 
     # --------------------------------------------------------------------------
     @staticmethod
-    def _find_cavities_naive_multi_pass(occupancy: vg.Grid) -> vg.Grid:
+    def _find_cavities_naive_multi_pass(occupancy: "vg.Grid") -> "vg.Grid":
         def get_cavities_rot(angle: float):
             occupy_rot = vg.Grid(occupancy.box, init_grid = False)
             occupy_rot.arr = vg.Math.rotate_3d(occupancy.arr, angle, angle, angle)

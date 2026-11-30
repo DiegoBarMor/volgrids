@@ -6,7 +6,7 @@ from volgrids._vendors import molsimple as ms
 
 # //////////////////////////////////////////////////////////////////////////////
 class SmifStacking(smf.Smif):
-    def populate_grid(self, grid: vg.Grid) -> None:
+    def populate_grid(self, grid: "vg.Grid") -> None:
         grid.reset()
         kernel = vg.KernelGaussianBivariateAngleDist(
             radius = vg.CFG.param_stk_dist_mu + vg.CFG.misc_kernel_gaussian_sigmas * smf.SIGMA_DIST_STACKING,
@@ -39,7 +39,7 @@ class SmifStacking(smf.Smif):
 
     # --------------------------------------------------------------------------
     @staticmethod
-    def get_cog_normal(atoms_plane: ms.ParticleGroup) -> tuple[np.ndarray, np.ndarray]:
+    def get_cog_normal(atoms_plane: "ms.ParticleGroup") -> tuple[np.ndarray, np.ndarray]:
         coords = atoms_plane.get_positions_numpy()
         cog = np.mean(coords, axis = 0)
         a,b,c = coords[:3]

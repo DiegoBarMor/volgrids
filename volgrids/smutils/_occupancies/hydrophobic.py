@@ -12,7 +12,7 @@ class OgHydrophobic(smf.SmifHydrophobic):
         )
 
     # --------------------------------------------------------------------------
-    def populate_grid(self, grid: vg.Grid):
+    def populate_grid(self, grid: "vg.Grid"):
         """Populate grid with spherical accessibility regions."""
         grid.reset()
         for atom, logp_value in self.iter_particles():

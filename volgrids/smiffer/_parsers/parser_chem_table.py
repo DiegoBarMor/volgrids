@@ -17,14 +17,14 @@ class ParserChemTable:
 
 
     # --------------------------------------------------------------------------
-    def get_atom_hphob(self, atom: ms.Particle) -> float | None:
+    def get_atom_hphob(self, atom: "ms.Particle") -> float | None:
         dict_resid = self._atoms_hphob.get(atom.resname)
         if dict_resid is None: return None
         return dict_resid.get(atom.name)
 
 
     # --------------------------------------------------------------------------
-    def parse_atoms_hphobicity(self, data_ini: vg.ParserIni) -> None:
+    def parse_atoms_hphobicity(self, data_ini: "vg.ParserIni") -> None:
         for resname, str_groups in data_ini.iter_splitted_lines("HYDROPHOBICITY", sep = ':'):
             self._atoms_hphob[resname] = {}
             for group in str_groups.split():
@@ -36,7 +36,7 @@ class ParserChemTable:
 
 
     # --------------------------------------------------------------------------
-    def parse_names_stacking(self, data_ini: vg.ParserIni) -> None:
+    def parse_names_stacking(self, data_ini: "vg.ParserIni") -> None:
         for resname, str_cycles in data_ini.iter_splitted_lines("STACKING", sep = ':'):
             self.names_stk[resname] = [
                 cycle.replace('-', ' ') for cycle in str_cycles.split()
@@ -44,14 +44,14 @@ class ParserChemTable:
 
 
     # --------------------------------------------------------------------------
-    def parse_names_hbacceptors(self, data_ini: vg.ParserIni) -> None:
+    def parse_names_hbacceptors(self, data_ini: "vg.ParserIni") -> None:
         for resname, str_triplets in data_ini.iter_splitted_lines("HBACCEPTORS", sep = ':'):
             triplets = list(map(self._parse_atoms_triplet, str_triplets.split()))
             self.names_hba[resname] = triplets
 
 
     # --------------------------------------------------------------------------
-    def parse_names_hbdonors(self, data_ini: vg.ParserIni) -> None:
+    def parse_names_hbdonors(self, data_ini: "vg.ParserIni") -> None:
         for resname, str_triplets in data_ini.iter_splitted_lines("HBDONORS", sep = ':'):
             triplets = list(map(self._parse_atoms_triplet, str_triplets.split()))
             self.names_hbd[resname] = triplets
@@ -78,7 +78,7 @@ class ParserChemTable:
 
     # --------------------------------------------------------------------------
     @staticmethod
-    def _parse_atoms_triplet(str_triplet: str) -> smf._smifs_core.Triplet:
+    def _parse_atoms_triplet(str_triplet: str) -> "smf._smifs_core.Triplet":
         def _assert(condition: bool):
             assert condition, \
                 f"Triplet '{str_triplet}' is not in the expected formats 'I=T->H' or 'I=T0.T1->H'."
