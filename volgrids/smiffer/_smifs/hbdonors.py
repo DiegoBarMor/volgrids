@@ -32,7 +32,7 @@ class SmifHBDonors(SmifHBonds):
 
 
     # --------------------------------------------------------------------------
-    def can_be_interactor(self, triplet: Triplet) -> bool:
+    def can_be_interactor(self, triplet: "Triplet") -> bool:
         if smf.ResnameStandard.is_prot(triplet.resname):
             if triplet.resname == "PRO": # donor only if there is no previous residue
                 return not triplet.has_prev_res()
@@ -48,7 +48,7 @@ class SmifHBDonors(SmifHBonds):
 
 
     # --------------------------------------------------------------------------
-    def find_tail_head_positions(self, triplet: Triplet) -> None:
+    def find_tail_head_positions(self, triplet: "Triplet") -> None:
         if triplet.pos_head is not None: # head position is already set for succesful vg.CFG.smif_use_hydrogens iterations
             return
 
@@ -98,12 +98,12 @@ class SmifHBDonors(SmifHBonds):
 
 
     # --------------------------------------------------------------------------
-    def _get_relevant_kernel(self, triplet: Triplet) -> vg.KernelGaussianBivariateAngleDist:
+    def _get_relevant_kernel(self, triplet: "Triplet") -> "vg.KernelGaussianBivariateAngleDist":
         return self._kernel_hbd_fixed if triplet.hbond_fixed else self._kernel_hbd_free
 
 
     # --------------------------------------------------------------------------
-    def _attempt_to_guess_bonds(self, hydrogens: ms.ParticleGroup) -> dict[ms.Particle, ms.ParticleGroup]:
+    def _attempt_to_guess_bonds(self, hydrogens: "ms.ParticleGroup") -> "dict[ms.Particle, ms.ParticleGroup]":
         if not vg.CFG.smif_use_hydrogens: return []
 
         coords_heavy = self.atoms.get_positions_numpy()

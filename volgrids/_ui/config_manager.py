@@ -101,7 +101,7 @@ class ConfigManager:
 
 
     # --------------------------------------------------------------------------
-    def update_configs_from_ini(self, ini: vg.ParserIni) -> None:
+    def update_configs_from_ini(self, ini: "vg.ParserIni") -> None:
         headers = ini.headers()
         if len(headers) > 1:
             raise ValueError(

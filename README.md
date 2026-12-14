@@ -3,7 +3,7 @@ VOLGRIDS is a framework for volumetric calculations, with emphasis in biological
   - **SMIF Calculator** via `volgrids smiffer`. This is the most up-to-date implementation of the [Statistical Molecular Interaction Fields (SMIF)](https://www.biorxiv.org/content/10.1101/2025.04.16.649117v1) method.
   - **Smiffer Utilities**  via `volgrids smutils`. Utilities related to more advanced SMIF usage.
   - **Volgrid Tools** via `volgrids vgtools`. Collection of utilities for analysis or post-processing of generic grids.
-  - **APBS** via `volgrids apbs`. Wrapper around [APBS](https://apbs.readthedocs.io/en/latest/). Requires installing [APBS](#installation-ubuntu).
+  - **APBS** via `volgrids apbs`. Wrapper around [APBS](https://apbs.readthedocs.io/en/latest/). Requires [installing APBS](#installation-ubuntu).
 
 You can read more in the [subcommands summary](#summary-of-subcommands).
 
@@ -39,13 +39,13 @@ Check out the [tutorials](https://github.com/louismeuret/Volgrids_Tutorials).
 - Molecular structures with format different than PDB and trajectories data are parsed by [**MDAnalysis**](https://github.com/MDAnalysis/mdanalysis).
 - CMAP files are parsed by **h5py**.
 - [**APBS**]: Follow the instructions from [here](#installation-ubuntu).
-- [**rnapolis**](https://github.com/tzok/rnapolis-py) (`pip install rnapolis`) for running residue-selection utilities from `smutils`.
 
 ### Vendors
 The following are dependencies that are included as vendors in `volgrid`'s pip distribution. If you don't want to use pip, they will be fetched automatically from GitHub the first time you run `volgrids`. Alternatively, run `bash scripts/_prepare.sh` in your local copy of the `volgrids` repo to fetch the vendor packages manually at any moment.
 - [**freyacli**](https://github.com/DiegoBarMor/freyacli) for CLI management
 - [**molsimple**](https://github.com/DiegoBarMor/molsimple) for parsing PDB files.
 - [**molutils**](https://github.com/DiegoBarMor/molutils) for utilities dealing with PDB files.
+- [**rnapolis**](https://github.com/tzok/rnapolis-py) (no fetching required) for running residue-selection utilities from `smutils`.
 
 
 <!-- ----------------------------------------------------------------------- -->
@@ -168,11 +168,6 @@ Run the subcommands without any further arguments to read more about their speci
 - Calculate SMIFs for a protein system considering only the space inside a pocket sphere (`-s`).
 ```bash
 volgrids smiffer testdata/smiffer/pdb_clean/1iqj.pdb -s 4.682 21.475 7.161 14.675
-```
-
-- Calculate SMIFs for a whole RNA system considering APBS data (`-a`).
-```bash
-volgrids smiffer testdata/smiffer/pdb_clean/5bjo.pdb -a testdata/smiffer/apbs/5bjo.pdb.mrc
 ```
 
 - Calculate SMIFs for an RNA system along a trajectory (`-t`). Note that for "pocket sphere" mode, the same coordinates/radius are used for the whole trajectory.

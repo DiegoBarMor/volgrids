@@ -7,7 +7,7 @@ from volgrids._vendors import freyacli as fy
 # //////////////////////////////////////////////////////////////////////////////
 class SmifAPBS(smf.Smif):
     # --------------------------------------------------------------------------
-    def populate_grid(self, grid: vg.Grid) -> None:
+    def populate_grid(self, grid: "vg.Grid") -> None:
         if smf.PATH_APBS is not None:
             return self._apbs_to_smif(grid, smf.PATH_APBS)
 
@@ -25,7 +25,7 @@ class SmifAPBS(smf.Smif):
 
     # --------------------------------------------------------------------------
     @staticmethod
-    def _apbs_to_smif(grid: vg.Grid, path_apbs_in, timer: vg.Timer = None) -> None:
+    def _apbs_to_smif(grid: "vg.Grid", path_apbs_in, timer: "vg.Timer" = None) -> None:
         if timer is not None: smf.APBS_ELAPSED_TIME = timer.end(
             text = fy.Color.red("APBS"), end = ' '
         )
@@ -39,7 +39,7 @@ class SmifAPBS(smf.Smif):
 
     # --------------------------------------------------------------------------
     @staticmethod
-    def apply_logabs_transform(grid: vg.Grid) -> None:
+    def apply_logabs_transform(grid: "vg.Grid") -> None:
         if grid.is_empty():
             print(f"...--- {fy.Color.red('APBS potential grid is empty')}. Skipping logabs transform.", flush = True)
             return

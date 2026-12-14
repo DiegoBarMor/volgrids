@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.3] - 2026-11-30
+- Updated `freyacli` and `molutils` vendors.
+- Quoted function annotations to prevent issues with Python 3.11.
+
+
+## [1.1.2] - 2026-11-20
+- Fixed issue for hydrogen bond SMIFs where many residues were sometimes being ignored.
+- Updated `freyacli` and `molutils` vendors.
+
+
+## [1.1.1] - 2026-10-19
+- Updated `molutils` vendor.
+- Added a minimal version of `rnapolis` as a new vendor.
+- Smiffer will now notify when calculating grids for a file with multiple models.
+    - It will still calculate the SMIFs just for the first model (as it was doing before).
+
+
 ## [1.1.0] - 2026-10-08
 - Added a method for initializing coordinate grids: `vg.Grid.init_coords_grid`.
     - These are the grids whose voxels correspond to the spatial coordinates indicated by their respective box.

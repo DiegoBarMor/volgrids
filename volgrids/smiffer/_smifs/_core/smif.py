@@ -12,7 +12,7 @@ class Smif:
 
     # --------------------------------------------------------------------------
     @abstractmethod
-    def populate_grid(self, grid: vg.Grid) -> None:
+    def populate_grid(self, grid: "vg.Grid") -> None:
         """
         Inherited versions of `populate_grid` should start by calling `grid.reset()`.
         `grid.dirty = True` will be automatically set by the calls to `Kernel.stamp()`.
@@ -23,7 +23,7 @@ class Smif:
 
     # --------------------------------------------------------------------------
     @staticmethod
-    def save_data(grid: vg.Grid, mm: smf.MoleculeManager, path_out: Path, key_out: str) -> None:
+    def save_data(grid: "vg.Grid", mm: "smf.MoleculeManager", path_out: Path, key_out: str) -> None:
         # trajectory ignores the OUT_FORMAT config -> CMAP is the only format that supports multiple frames
         fmt = vg.GridFormat.CMAP if mm.enforce_cmap_output \
             else vg.GridFormat.from_str(vg.CFG.out_format)

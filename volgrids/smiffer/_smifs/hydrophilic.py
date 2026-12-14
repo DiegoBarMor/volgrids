@@ -5,7 +5,7 @@ from ._core.hydro import SmifHydro
 
 # //////////////////////////////////////////////////////////////////////////////
 class SmifHydrophilic(SmifHydro):
-    def populate_grid(self, grid: vg.Grid) -> None:
+    def populate_grid(self, grid: "vg.Grid") -> None:
         grid.reset()
         radius = vg.CFG.param_hphil_dist_mu + vg.CFG.misc_kernel_gaussian_sigmas * vg.CFG.param_hphil_dist_sigma
         kernel = vg.KernelGaussianUnivariateDist(

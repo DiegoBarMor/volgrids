@@ -37,6 +37,13 @@ class Triplet:
 
 
     # --------------------------------------------------------------------------
+    def reset_posits(self) -> None:
+        self.pos_tail = None
+        self.pos_head = None
+        self.pos_interactor = None
+
+
+    # --------------------------------------------------------------------------
     def set_pos_tail(self, tail_override: tuple[str] = None) -> None:
         tail = self._tail if tail_override is None else tail_override
         self.pos_tail = self._safe_cog(self.residue_this, *tail)
@@ -75,7 +82,7 @@ class Triplet:
 
     # ------------------------------------------------------------------------------
     @staticmethod
-    def _safe_cog(residue: ms.ParticleGroup|None, *atom_names: str) -> np.ndarray | None:
+    def _safe_cog(residue: "ms.ParticleGroup|None", *atom_names: str) -> np.ndarray | None:
         if residue is None: return
         atoms = residue.select_name(*atom_names)
         if len(atoms): return atoms.get_center_of_geometry()

@@ -77,7 +77,12 @@ class MoleculeManager:
         ###### PART 0: read the structure and standardize residue names
         ### note that in the case of multiple models `System.particles` is always the first model
         ### so `self.atoms_all` shouldn't be concerned with multiple-models PDBs or with altlocs
-        self.atoms_all = ms.System.read_pdb(path_struct).particles.select_first_altloc()
+        system = ms.System.read_pdb(path_struct)
+        if len(system.models) > 1: print(
+            fy.Color.red("WARNING: ") +\
+            f"'{path_struct}' contains {len(system.models)} models. volgrids will consider just the first model."
+        )
+        self.atoms_all = system.particles.select_first_altloc()
         smf.ResnameStandard.standardize_particle_group(self.atoms_all)
 
 
@@ -149,7 +154,7 @@ class MoleculeManager:
 
 
     # --------------------------------------------------------------------------
-    def _get_current_box(self) -> vg.Box:
+    def _get_current_box(self) -> "vg.Box":
         ### Priority 1: Box to be used is specifically requested by the user (via CLI)
         if self.do_enforce_boxes:
             return smf.BOXES_ENFORCED[self.frame]
@@ -176,7 +181,7 @@ class MoleculeManager:
 
 
     # --------------------------------------------------------------------------
-    def _gen_box(self) -> vg.Box:
+    def _gen_box(self) -> "vg.Box":
         positions  = self.atoms_filter_smif.get_positions_numpy()
         min_coords = positions.min(axis = 0)
         max_coords = positions.max(axis = 0)
@@ -184,7 +189,7 @@ class MoleculeManager:
 
 
     # --------------------------------------------------------------------------
-    def _gen_box_common(self) -> vg.Box:
+    def _gen_box_common(self) -> "vg.Box":
         """
         In the case of trajectories and when `vg.CFG.box_tight_traj=False`, a box that can enclose all frames is computed.
         This behavior is overridden if the user explicitly requests a box (via CLI) or a sphere (via CLI) to be used.
@@ -201,7 +206,7 @@ class MoleculeManager:
 
     # --------------------------------------------------------------------------
     @staticmethod
-    def _padded_box(min_coords: np.ndarray, max_coords: np.ndarray) -> vg.Box:
+    def _padded_box(min_coords: np.ndarray, max_coords: np.ndarray) -> "vg.Box":
         box = vg.Box.from_min_max(
             min_coords = min_coords - vg.CFG.box_padding,
             max_coords = max_coords + vg.CFG.box_padding,

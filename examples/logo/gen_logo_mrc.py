@@ -15,7 +15,7 @@ OFFSET_KERNEL_V = np.array([-2.0, 0.0, 0.0])
 OFFSET_KERNEL_G = np.array([3.0, -1.0, -RADIUS_KERNEL_G])
 
 # ------------------------------------------------------------------------------
-def stamp_line_v(grid: vg.Grid, angle: float):
+def stamp_line_v(grid: "vg.Grid", angle: float):
     vdir = np.array([np.cos(angle), np.sin(angle), 0.0])
     kernel = vg.KernelCylinder(
         radius = RADIUS_KERNEL_V,
