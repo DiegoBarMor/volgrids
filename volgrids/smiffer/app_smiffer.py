@@ -357,11 +357,8 @@ class AppSmiffer(vg.AppSubcommand):
 
     # --------------------------------------------------------------------------
     def _assert_chunks(self):
-        """Cavities and RNDS trimming need the whole grid at once, so they can't be computed per chunk. DX (text) can't be written by slabs."""
+        """Cavities and RNDS trimming need the whole grid at once, so they can't be computed per chunk."""
         if self.nchunks == 1: return
-        if not self.mm.enforce_cmap_output and vg.GridFormat.from_str(vg.CFG.out_format) == vg.GridFormat.DX: self.main.help_and_exit(1,
-            "--chunks can't write DX output. Use another OUT_FORMAT or --chunks 1."
-        )
         if smf.Trimmer.should_do_cavities(): self.main.help_and_exit(1,
             "--chunks can't be used with cavities (TRIM_CAVITIES, CAV_SAVE, CAV_WEIGHT). Disable them or use --chunks 1."
         )
