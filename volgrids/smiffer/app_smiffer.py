@@ -159,33 +159,10 @@ class AppSmiffer(vg.AppSubcommand):
 
     # --------------------------------------------------------------------------
     def _process_grids(self):
-        def chunks(grid_full: vg.Grid):
-            """
-            Yield `(trimmer, grid_chunk)` for every chunk of `grid_full` (`--chunks`), split along x.
-            Each `grid_chunk.arr` is a view of `grid_full.arr`, so results land directly in the full grid.
-            Without chunking, `self.trimmer` is reused so its masks are cached across SMIFs.
-            """
-            if self.nchunks == 1:
-                yield self.trimmer, grid_full
-                return
-
-            ### ponytail: masks are recomputed per SMIF for every chunk (only one chunk's masks alive at a time); trades time for memory
-            box = grid_full.box
-            bounds = np.linspace(0, box.resolution[0], self.nchunks + 1).astype(int)
-            for i0, i1 in zip(bounds[:-1], bounds[1:]):
-                if i0 == i1: continue
-                box_chunk = box.subbox_x(i0, i1)
-                grid_chunk = vg.Grid(box_chunk, init_grid = False, dtype = grid_full.dtype)
-                grid_chunk.arr = grid_full.arr[i0:i1]
-                grid_chunk.dirty = True # the view may hold values of the previous SMIF
-                yield smf.Trimmer(mm, box_chunk), grid_chunk
-
-
         def compute(kind: str, smif: "smf.Smif|None", trim_key: str):
-            """`smif = None` means `self.grid_smif` is already populated (APBS: computed once on the whole box, only trimmed per chunk)."""
-            for trimmer, grid_chunk in chunks(self.grid_smif):
-                if smif is not None: smif.populate_grid(grid_chunk)
-                trimmer.trim(grid_chunk, trim_key)
+            """`smif = None` means `self.grid_smif` is already populated (APBS)."""
+            if smif is not None: smif.populate_grid(self.grid_smif)
+            self.trimmer.trim(self.grid_smif, trim_key)
             smf.Smif.save_data(self.grid_smif, mm, self.paths_out[kind], self.keys_out[kind])
 
 
@@ -203,18 +180,12 @@ class AppSmiffer(vg.AppSubcommand):
             if vg.CFG.smif_stk:   compute("stk",   smf.SmifStacking(mm),    "mid")
 
             if vg.CFG.trim_save:
-                grid_kept = vg.Grid(mm.box, dtype = bool)
-                for trimmer, grid_chunk in chunks(grid_kept):
-                    trimmer.run_for_saving("mid")
-                    mask = trimmer.get_mask()
-                    if mask is None: break
-                    grid_chunk.arr[:] = ~mask.arr # save the points that are NOT trimmed
-
+                self.trimmer.run_for_saving("mid")
+                mask = self.trimmer.get_mask()
                 if mask is None:
                     print(fy.Color.red("WARNING: ") + "Trimming mask was requested to be saved, but it is None. Skipping.")
                 else:
-                    smf.Smif.save_data(grid_kept, mm, self.paths_out["trim"], self.keys_out["trim"])
-                del grid_kept
+                    smf.Smif.save_data(~mask, mm, self.paths_out["trim"], self.keys_out["trim"]) # save the points that are NOT trimmed
 
 
         def run_with_trim_small():
@@ -222,6 +193,11 @@ class AppSmiffer(vg.AppSubcommand):
 
 
         mm = self._current_mol_system()
+        if self.nchunks > 1:
+            smf.SlabRunner(self, mm).run()
+            vg.TMP_APBS_CONTENT_PQR = ""
+            return
+
         self.trimmer = smf.Trimmer(mm)
 
         self.grid_smif = vg.Grid(mm.box, init_grid = not vg.CFG.smif_apbs)
@@ -381,8 +357,11 @@ class AppSmiffer(vg.AppSubcommand):
 
     # --------------------------------------------------------------------------
     def _assert_chunks(self):
-        """Cavities and RNDS trimming need the whole grid at once, so they can't be computed per chunk."""
+        """Cavities and RNDS trimming need the whole grid at once, so they can't be computed per chunk. DX (text) can't be written by slabs."""
         if self.nchunks == 1: return
+        if not self.mm.enforce_cmap_output and vg.GridFormat.from_str(vg.CFG.out_format) == vg.GridFormat.DX: self.main.help_and_exit(1,
+            "--chunks can't write DX output. Use another OUT_FORMAT or --chunks 1."
+        )
         if smf.Trimmer.should_do_cavities(): self.main.help_and_exit(1,
             "--chunks can't be used with cavities (TRIM_CAVITIES, CAV_SAVE, CAV_WEIGHT). Disable them or use --chunks 1."
         )

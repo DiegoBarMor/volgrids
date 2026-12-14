@@ -24,11 +24,17 @@ class Smif:
     # --------------------------------------------------------------------------
     @staticmethod
     def save_data(grid: "vg.Grid", mm: "smf.MoleculeManager", path_out: Path, key_out: str) -> None:
+        grid.save(path_out, *Smif.get_out_fmt_key(mm, key_out))
+
+
+    # --------------------------------------------------------------------------
+    @staticmethod
+    def get_out_fmt_key(mm: "smf.MoleculeManager", key_out: str) -> "tuple[vg.GridFormat, str]":
         # trajectory ignores the OUT_FORMAT config -> CMAP is the only format that supports multiple frames
         fmt = vg.GridFormat.CMAP if mm.enforce_cmap_output \
             else vg.GridFormat.from_str(vg.CFG.out_format)
         if mm.do_traj: key_out += f".{mm.frame:04}"
-        grid.save(path_out, fmt, key_out)
+        return fmt, key_out
 
 
 # //////////////////////////////////////////////////////////////////////////////

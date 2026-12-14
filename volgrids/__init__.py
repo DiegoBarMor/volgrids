@@ -26,7 +26,7 @@ from ._data.known_configs import KNOWN_CONFIGS
 from ._misc.timer import Timer
 
 from ._parsers.parser_ini import ParserIni
-from ._parsers.grid_io import GridIO
+from ._parsers.grid_io import GridIO, GridSlabWriter
 from ._parsers.number_lists import NumberLists
 
 from .apbs.apbs_subprocess import APBSSubprocess
@@ -55,7 +55,7 @@ import numpy as _np
 TMP_APBS_CONTENT_IN: str = ""
 TMP_APBS_CONTENT_PQR: str = ""
 FLOAT_DTYPE: type = _np.float32
-MP_CMAP_LOCK = None # multiprocessing lock around CMAP writes (set by trajectory MP runner)
+MP_CMAP_LOCK = None # multiprocessing lock around CMAP writes (set by the trajectory MP runner and parallel `--chunks`)
 
 ### To get information about the command used and the time at which the program is launched
 import sys as _sys, shlex as _shlex, datetime as _datetime

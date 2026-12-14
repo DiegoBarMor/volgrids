@@ -40,11 +40,11 @@
     !fyh:nproc
         Number of worker processes to use in trajectory mode (1 disables multiprocessing), default no multiprocessing.
         Frames are dispatched to workers and processed in parallel; output ordering may differ from frame order.
-        Has no effect outside trajectory mode.
+        Outside trajectory mode, it parallelizes the slabs of --chunks instead (no effect without --chunks).
     !fyh:nchunks
-        Split the box into this many slabs (along x) and compute the SMIFs/trimming one slab at a time, to lower peak memory usage. Default 1 (no splitting).
-        The full output grid is still allocated; only the per-slab trimming masks are smaller.
-        Incompatible with cavities (TRIM_CAVITIES, CAV_SAVE, CAV_WEIGHT) and TRIM_RNDS, which need the whole grid at once.
+        Split the box into this many slabs (along z) and compute the SMIFs/trimming one slab at a time, writing each slab directly to the output files. Default 1 (no splitting).
+        The full grid is never held in memory (peak is about one slab per process, see --nproc), at the cost of looping over the atoms once per slab.
+        Incompatible with cavities (TRIM_CAVITIES, CAV_SAVE, CAV_WEIGHT), TRIM_RNDS (they need the whole grid at once) and DX output.
     !fyh:pack
         Use this flag to pack the output grids into a single CMAP file (with "all" as its SMIF kind in the file extension).
 !fed

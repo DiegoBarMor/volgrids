@@ -44,3 +44,8 @@ python3 volgrids smiffer $fpdb/8eyv.pdb  -o $fout -a $fapbs/8eyv.pdb.mrc  -s  -1
 mkdir -p $fout/chunks
 python3 volgrids smiffer $fpdb/1akx.pdb  -o $fout/chunks -a $fapbs/1akx.pdb.mrc  -s  -2.677  -4.466   -0.020   9.698 --pack --chunks 4
 python3 volgrids vgtools compare $fout/1akx.all.cmap $fout/chunks/1akx.all.cmap -t 1e-6; echo
+
+### same, with the slabs computed in parallel
+mkdir -p $fout/chunks_mp
+python3 volgrids smiffer $fpdb/1akx.pdb  -o $fout/chunks_mp -a $fapbs/1akx.pdb.mrc  -s  -2.677  -4.466   -0.020   9.698 --pack --chunks 7 -n 4
+python3 volgrids vgtools compare $fout/1akx.all.cmap $fout/chunks_mp/1akx.all.cmap -t 1e-6; echo

@@ -245,53 +245,75 @@ class GridIO:
     # --------------------------------------------------------------------------
     @classmethod
     def write_cmap(cls, path_cmap: str|Path, data: "vg.Grid", key: str) -> None:
-        import h5py
+        path_cmap = Path(path_cmap)
+        cls.confirm_overwrite(path_cmap)
+
+        with cls.cmap_lock(), cls._open_cmap(path_cmap) as parser:
+            frame = cls._cmap_frame(parser, key, data.box)
+            framedata = frame.create_dataset(
+                "data_zyx", data = data.arr.transpose(2,1,0), dtype = vg.FLOAT_DTYPE,
+                compression = "gzip", compression_opts = vg.CFG.out_cmap_compression
+            )
+            cls._cmap_attrs(framedata, "CARRAY")
+
+
+    # --------------------------------------------------------------------------
+    @staticmethod
+    def cmap_lock():
+        """MP_CMAP_LOCK serializes concurrent CMAP writes (trajectory MP, parallel `--chunks`)"""
         import contextlib
+        return contextlib.nullcontext() if vg.MP_CMAP_LOCK is None else vg.MP_CMAP_LOCK
+
+
+    # --------------------------------------------------------------------------
+    @staticmethod
+    def _cmap_attrs(group, c = "GROUP"):
+        group.attrs["CLASS"] = np.bytes_(c)
+        group.attrs["TITLE"] = np.bytes_("")
+        group.attrs["VERSION"] = np.bytes_("1.0")
+
+
+    # --------------------------------------------------------------------------
+    @classmethod
+    def _open_cmap(cls, path_cmap: Path):
+        """Open a CMAP file in append mode, creating it first if needed. Call it while holding `cmap_lock`."""
+        import h5py
 
         ### imitate the Chimera cmap format, as "specified" in this sample:
         ### https://github.com/RBVI/ChimeraX/blob/develop/testdata/cell15_timeseries.cmap
-        def _add_generic_attrs(group, c = "GROUP"):
-            group.attrs["CLASS"] = np.bytes_(c)
-            group.attrs["TITLE"] = np.bytes_("")
-            group.attrs["VERSION"] = np.bytes_("1.0")
-
-        path_cmap = Path(path_cmap)
-        cls.confirm_overwrite(path_cmap)
         path_cmap.parent.mkdir(parents = True, exist_ok = True)
+        if not path_cmap.exists():
+            with h5py.File(path_cmap, 'w') as h5:
+                h5.attrs["PYTABLES_FORMAT_VERSION"] = np.bytes_("2.0")
+                h5.attrs["volgrids_command"] = np.bytes_(vg.LAUNCH_COMMAND)
+                h5.attrs["volgrids_launch_time"] = np.bytes_(vg.LAUNCH_TIME)
+                cls._cmap_attrs(h5)
 
-        ### MP_CMAP_LOCK serializes concurrent writes when running trajectory MP
-        lock_ctx = contextlib.nullcontext() if vg.MP_CMAP_LOCK is None else vg.MP_CMAP_LOCK
-        with lock_ctx:
-            if not path_cmap.exists():
-                with h5py.File(path_cmap, 'w') as h5:
-                    h5.attrs["PYTABLES_FORMAT_VERSION"] = np.bytes_("2.0")
-                    h5.attrs["volgrids_command"] = np.bytes_(vg.LAUNCH_COMMAND)
-                    h5.attrs["volgrids_launch_time"] = np.bytes_(vg.LAUNCH_TIME)
-                    _add_generic_attrs(h5)
+                chim = h5.create_group("Chimera")
+                cls._cmap_attrs(chim)
 
-                    chim = h5.create_group("Chimera")
-                    _add_generic_attrs(chim)
+        return h5py.File(path_cmap, 'a')
 
-            with h5py.File(path_cmap, 'a') as parser:
-                chim = parser["Chimera"]
-                if key in chim.keys():
-                    frame = chim[key]
-                    if "data_zyx" in frame.keys():
-                        del frame["data_zyx"]
-                else:
-                    frame = parser.create_group(f"/Chimera/{key}")
-                    frame.attrs["chimera_map_version"] = np.int64(1)
-                    frame.attrs["chimera_version"] = np.bytes_(b'1.12_b40875')
-                    frame.attrs["name"] = np.bytes_(key)
-                    frame.attrs["origin"] = data.box.min_coords.astype(vg.FLOAT_DTYPE)
-                    frame.attrs["step"] = data.box.deltas.astype(vg.FLOAT_DTYPE)
-                    _add_generic_attrs(frame)
 
-                framedata = frame.create_dataset(
-                    "data_zyx", data = data.arr.transpose(2,1,0), dtype = vg.FLOAT_DTYPE,
-                    compression = "gzip", compression_opts = vg.CFG.out_cmap_compression
-                )
-                _add_generic_attrs(framedata, "CARRAY")
+    # --------------------------------------------------------------------------
+    @classmethod
+    def _cmap_frame(cls, parser, key: str, box: "vg.Box"):
+        """Return the group `/Chimera/{key}` (created if needed) without its `data_zyx` dataset."""
+        chim = parser["Chimera"]
+        if key in chim.keys():
+            frame = chim[key]
+            if "data_zyx" in frame.keys():
+                del frame["data_zyx"]
+            return frame
+
+        frame = parser.create_group(f"/Chimera/{key}")
+        frame.attrs["chimera_map_version"] = np.int64(1)
+        frame.attrs["chimera_version"] = np.bytes_(b'1.12_b40875')
+        frame.attrs["name"] = np.bytes_(key)
+        frame.attrs["origin"] = box.min_coords.astype(vg.FLOAT_DTYPE)
+        frame.attrs["step"] = box.deltas.astype(vg.FLOAT_DTYPE)
+        cls._cmap_attrs(frame)
+        return frame
 
 
     # ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ OTHER I/O UTILITIES
@@ -406,6 +428,112 @@ class GridIO:
                 f"Unsupported axes correspondence in MRC file: {axes_correspondance}. "
                 "Expected (1, 2, 3) or (3, 2, 1)."
             )
+
+
+# //////////////////////////////////////////////////////////////////////////////
+
+
+# //////////////////////////////////////////////////////////////////////////////
+class GridSlabWriter:
+    """
+    Write a grid of `box` one z-slab at a time, so the whole grid never has to be in memory (smiffer `--chunks`).
+    `open()` once, then `write()` every slab (from any process, in any order), then `close()` once with the stats returned by `write()`.
+    Not available for DX (text format, can't be written by slabs).
+    """
+    def __init__(self, path: Path, fmt: "vg.GridFormat", box: "vg.Box", key: str = ""):
+        if fmt == vg.GridFormat.DX: raise ValueError("DX output can't be written by slabs.")
+        self.path = Path(path)
+        self.fmt = fmt
+        self.box = box
+        self.key = key
+        self._offset = 0 # bytes before the data (MRC, CCP4, BIN)
+
+
+    # --------------------------------------------------------------------------
+    def open(self) -> None:
+        """Create the output file with the full grid shape."""
+        import struct
+        import gridData as gd
+
+        GridIO.confirm_overwrite(self.path)
+        self.path.parent.mkdir(parents = True, exist_ok = True)
+        nx, ny, nz = self.box.resolution
+
+        if self.fmt == vg.GridFormat.CMAP:
+            with GridIO.cmap_lock(), GridIO._open_cmap(self.path) as parser:
+                frame = GridIO._cmap_frame(parser, self.key, self.box)
+                framedata = frame.create_dataset(
+                    "data_zyx", shape = (nz, ny, nx), dtype = vg.FLOAT_DTYPE,
+                    chunks = (1, ny, nx), # one z-plane per HDF5 chunk: slabs never share a compressed chunk
+                    compression = "gzip", compression_opts = vg.CFG.out_cmap_compression
+                )
+                GridIO._cmap_attrs(framedata, "CARRAY")
+            return
+
+        if self.fmt in (vg.GridFormat.MRC, vg.GridFormat.CCP4):
+            with gd.mrc.mrcfile.new_mmap(self.path, shape = (nz, ny, nx), mrc_mode = 2, overwrite = True) as parser:
+                self._offset = parser.data.offset
+            return
+
+        if self.fmt == vg.GridFormat.BIN: # same layout as `GridIO.write_bin`
+            with open(self.path, "wb") as file:
+                file.write(struct.pack("<3I", nx, ny, nz))
+                file.write(struct.pack("<3f", *self.box.deltas))
+                file.write(struct.pack("<3f", *self.box.min_coords))
+                self._offset = file.tell()
+                file.truncate(self._offset + 4 * nx * ny * nz)
+            return
+
+        raise ValueError(f"Unknown output format: {self.fmt}.")
+
+
+    # --------------------------------------------------------------------------
+    def write(self, arr: np.ndarray, k0: int) -> tuple[float, float, float, float, int]:
+        """Write `arr` (shape `(nx, ny, nz_slab)`) at z-index `k0`. Returns the slab's `(min, max, sum, sumsq, n)` for `close`."""
+        import h5py
+
+        arr = arr.astype(np.float32, copy = False)
+        k1 = k0 + arr.shape[2]
+        nx, ny, nz = self.box.resolution
+
+        if self.fmt == vg.GridFormat.CMAP:
+            with GridIO.cmap_lock(), h5py.File(self.path, 'a') as parser:
+                parser[f"/Chimera/{self.key}/data_zyx"][k0:k1] = arr.transpose(2,1,0)
+        elif self.fmt == vg.GridFormat.BIN:
+            out = np.memmap(self.path, np.float32, 'r+', self._offset, (nx, ny, nz))
+            out[:,:,k0:k1] = arr
+            out.flush()
+        else: # MRC, CCP4
+            out = np.memmap(self.path, np.float32, 'r+', self._offset, (nz, ny, nx))
+            out[k0:k1] = arr.transpose(2,1,0)
+            out.flush()
+
+        return float(arr.min()), float(arr.max()), float(arr.sum(dtype = np.float64)), \
+            float(np.square(arr, dtype = np.float64).sum()), arr.size
+
+
+    # --------------------------------------------------------------------------
+    def close(self, stats: list[tuple]) -> None:
+        """Finish the header (only MRC/CCP4 need it), `stats` being the values returned by every `write`."""
+        import gridData as gd
+        if self.fmt not in (vg.GridFormat.MRC, vg.GridFormat.CCP4): return
+
+        mins, maxs, sums, sumsqs, ns = zip(*stats)
+        n = sum(ns)
+        mean = sum(sums) / n
+        with gd.mrc.mrcfile.mmap(self.path, mode = 'r+') as parser:
+            parser.voxel_size = list(self.box.deltas)
+            parser.header["origin"]['x'] = self.box.min_coords[0] # MRC convention
+            parser.header["origin"]['y'] = self.box.min_coords[1]
+            parser.header["origin"]['z'] = self.box.min_coords[2]
+            if self.fmt == vg.GridFormat.CCP4:
+                parser.header["nxstart"] = int(self.box.min_coords[0] / self.box.deltas[0]) # CCP4 convention
+                parser.header["nystart"] = int(self.box.min_coords[1] / self.box.deltas[1])
+                parser.header["nzstart"] = int(self.box.min_coords[2] / self.box.deltas[2])
+            parser.header.dmin = min(mins)
+            parser.header.dmax = max(maxs)
+            parser.header.dmean = mean
+            parser.header.rms = np.sqrt(max(sum(sumsqs) / n - mean**2, 0))
 
 
 # //////////////////////////////////////////////////////////////////////////////
