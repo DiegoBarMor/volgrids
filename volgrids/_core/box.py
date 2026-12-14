@@ -1,3 +1,4 @@
+import copy
 import numpy as np
 
 import volgrids as vg
@@ -15,6 +16,8 @@ class Box:
         self.cog        : np.ndarray[float] # center of geometry of the bounding box
         self.radius     : float             # (maximum) radius of the bounding box
         self.info       : vg.BoxInfo
+        self.parent     : Box|None = None             # set for chunks of a bigger box (see `subbox_z`)
+        self.idx_offset : np.ndarray[int] = np.zeros(3, dtype = int) # index of this box's origin in `parent`
 
         if not do_init: return # useful if values are to be set immediately after the Box initialization
 
@@ -69,6 +72,20 @@ class Box:
     # --------------------------------------------------------------------------
     def __neq__(self, other: "Box") -> bool:
         return not self.__eq__(other)
+
+
+    # --------------------------------------------------------------------------
+    def subbox_z(self, k0: int, k1: int) -> "Box":
+        """Slab of this box spanning the z-indices [k0, k1). `Kernel.stamp` indexes it on this box's lattice, so results match the full box exactly."""
+        sub = copy.copy(self) # not Box(...): it casts to FLOAT_DTYPE
+        sub.min_coords = self.min_coords + np.array([0, 0, k0]) * self.deltas
+        sub.max_coords = self.max_coords.copy()
+        sub.max_coords[2] = self.min_coords[2] + k1 * self.deltas[2]
+        sub.resolution = np.array([*self.resolution[:2], k1 - k0])
+        sub.parent = self
+        sub.idx_offset = np.array([0, 0, k0])
+        sub.infer_radius_and_cog()
+        return sub
 
 
     # --------------------------------------------------------------------------

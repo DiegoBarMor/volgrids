@@ -284,23 +284,37 @@ class Grid:
         new_xmax, new_ymax, new_zmax = new_max
         new_xres, new_yres, new_zres = new_res
 
-        self.arr = vg.Math.interpolate_3d(
-            x0 = np.linspace(self.xmin(), self.xmax(), self.xres()),
-            y0 = np.linspace(self.ymin(), self.ymax(), self.yres()),
-            z0 = np.linspace(self.zmin(), self.zmax(), self.zres()),
-            data_0 = self.arr,
-            new_coords = np.mgrid[
-                new_xmin : new_xmax : complex(0, new_xres),
-                new_ymin : new_ymax : complex(0, new_yres),
-                new_zmin : new_zmax : complex(0, new_zres),
-            ].T
-        ).astype(vg.FLOAT_DTYPE)
+        self.arr = self.resample(new_min, new_max, new_res)
 
         self.box.min_coords = np.array([new_xmin, new_ymin, new_zmin])
         self.box.max_coords = np.array([new_xmax, new_ymax, new_zmax])
         self.box.resolution = np.array([new_xres, new_yres, new_zres])
         self.box.deltas = (self.box.max_coords - self.box.min_coords) / (self.box.resolution - 1)
         self.box.infer_radius_and_cog()
+
+
+    # --------------------------------------------------------------------------
+    def resample(self, new_min: tuple[float], new_max: tuple[float], new_res: tuple[float], zslice = slice(None)) -> np.ndarray:
+        """
+        Values of this grid interpolated at the points `reshape` would use (`linspace(new_min, new_max, new_res)` per axis), leaving the grid untouched.
+        `zslice` keeps only some of the z-planes (see `--chunks`).
+        """
+        new_xmin, new_ymin, new_zmin = new_min
+        new_xmax, new_ymax, new_zmax = new_max
+        new_xres, new_yres, new_zres = new_res
+
+        new_x, new_y, new_z = np.ogrid[
+            new_xmin : new_xmax : complex(0, new_xres),
+            new_ymin : new_ymax : complex(0, new_yres),
+            new_zmin : new_zmax : complex(0, new_zres),
+        ]
+        return vg.Math.interpolate_3d(
+            x0 = np.linspace(self.xmin(), self.xmax(), self.xres()),
+            y0 = np.linspace(self.ymin(), self.ymax(), self.yres()),
+            z0 = np.linspace(self.zmin(), self.zmax(), self.zres()),
+            data_0 = self.arr,
+            new_x = new_x, new_y = new_y, new_z = new_z[:,:,zslice],
+        )
 
 
     # --------------------------------------------------------------------------
