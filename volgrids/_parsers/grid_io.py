@@ -164,7 +164,7 @@ class GridIO:
         grid_size = np.prod(grid_data.shape)
         dx_rows = grid_size // 3
 
-        truncated_arr, extra_arr = np.split(grid_data.flatten(), [3*dx_rows])
+        truncated_arr, extra_arr = np.split(grid_data.ravel(), [3*dx_rows]) # ravel: no copy, so a memmap is streamed (GridSlabWriter)
         data_out = truncated_arr.reshape(dx_rows, 3)
         last_row = extra_arr.reshape(1, len(extra_arr))
 
@@ -438,15 +438,15 @@ class GridSlabWriter:
     """
     Write a grid of `box` one z-slab at a time, so the whole grid never has to be in memory (smiffer `--chunks`).
     `open()` once, then `write()` every slab (from any process, in any order), then `close()` once with the stats returned by `write()`.
-    Not available for DX (text format, can't be written by slabs).
+    DX (text) is written by slabs to a temporary raw file (same C order as DX), converted to text in `close()`.
     """
     def __init__(self, path: Path, fmt: "vg.GridFormat", box: "vg.Box", key: str = ""):
-        if fmt == vg.GridFormat.DX: raise ValueError("DX output can't be written by slabs.")
         self.path = Path(path)
         self.fmt = fmt
         self.box = box
         self.key = key
         self._offset = 0 # bytes before the data (MRC, CCP4, BIN)
+        self._path_raw = self.path.with_name(self.path.name + ".raw") # DX only
 
 
     # --------------------------------------------------------------------------
@@ -475,6 +475,10 @@ class GridSlabWriter:
                 self._offset = parser.data.offset
             return
 
+        if self.fmt == vg.GridFormat.DX:
+            with open(self._path_raw, "wb") as file: file.truncate(4 * nx * ny * nz)
+            return
+
         if self.fmt == vg.GridFormat.BIN: # same layout as `GridIO.write_bin`
             with open(self.path, "wb") as file:
                 file.write(struct.pack("<3I", nx, ny, nz))
@@ -499,8 +503,9 @@ class GridSlabWriter:
         if self.fmt == vg.GridFormat.CMAP:
             with GridIO.cmap_lock(), h5py.File(self.path, 'a') as parser:
                 parser[f"/Chimera/{self.key}/data_zyx"][k0:k1] = arr.transpose(2,1,0)
-        elif self.fmt == vg.GridFormat.BIN:
-            out = np.memmap(self.path, np.float32, 'r+', self._offset, (nx, ny, nz))
+        elif self.fmt in (vg.GridFormat.BIN, vg.GridFormat.DX):
+            path = self._path_raw if self.fmt == vg.GridFormat.DX else self.path
+            out = np.memmap(path, np.float32, 'r+', self._offset, (nx, ny, nz))
             out[:,:,k0:k1] = arr
             out.flush()
         else: # MRC, CCP4
@@ -514,8 +519,15 @@ class GridSlabWriter:
 
     # --------------------------------------------------------------------------
     def close(self, stats: list[tuple]) -> None:
-        """Finish the header (only MRC/CCP4 need it), `stats` being the values returned by every `write`."""
+        """Finish the header (only MRC/CCP4 need it) or convert the raw DX data to text, `stats` being the values returned by every `write`."""
         import gridData as gd
+        if self.fmt == vg.GridFormat.DX:
+            grid = vg.Grid(self.box, init_grid = False)
+            grid.arr = np.memmap(self._path_raw, np.float32, 'r', shape = tuple(self.box.resolution))
+            GridIO.write_dx(self.path, grid)
+            del grid
+            self._path_raw.unlink()
+            return
         if self.fmt not in (vg.GridFormat.MRC, vg.GridFormat.CCP4): return
 
         mins, maxs, sums, sumsqs, ns = zip(*stats)
