@@ -8,33 +8,29 @@ from volgrids._vendors import freyacli as fy
 class SmifAPBS(smf.Smif):
     # --------------------------------------------------------------------------
     def populate_grid(self, grid: "vg.Grid") -> None:
+        apbs = self.load()
+        apbs.reshape_as_box(grid.box)
+        grid.arr = apbs.arr
+        grid.dirty = True
+
+
+    # --------------------------------------------------------------------------
+    def load(self) -> "vg.Grid":
+        """APBS potential at its own resolution (APBS is run unless `smf.PATH_APBS` was given)."""
         if smf.PATH_APBS is not None:
-            return self._apbs_to_smif(grid, smf.PATH_APBS)
+            return vg.Grid.load(smf.PATH_APBS)
 
         timer = vg.Timer().start()
         ### "smf.PATH_STRUCT.name" must be used, don't use "self.mm.molname"
         with vg.APBSSubprocess(self.mm.atoms_all, smf.PATH_STRUCT.name) as path_apbs:
-            return self._apbs_to_smif(grid, path_apbs, timer)
+            smf.APBS_ELAPSED_TIME = timer.end(text = fy.Color.red("APBS"), end = ' ')
+            return vg.Grid.load(path_apbs)
 
 
     # --------------------------------------------------------------------------
     def gen_pqr(self):
         with vg.APBSSubprocess(self.mm.atoms_all, smf.PATH_STRUCT.name, only_pdb2pqr = True) as _:
             return
-
-
-    # --------------------------------------------------------------------------
-    @staticmethod
-    def _apbs_to_smif(grid: "vg.Grid", path_apbs_in, timer: "vg.Timer" = None) -> None:
-        if timer is not None: smf.APBS_ELAPSED_TIME = timer.end(
-            text = fy.Color.red("APBS"), end = ' '
-        )
-
-        apbs = vg.Grid.load(path_apbs_in)
-        apbs.reshape_as_box(grid.box)
-        grid.arr = apbs.arr
-        grid.dirty = True
-        del apbs
 
 
     # --------------------------------------------------------------------------

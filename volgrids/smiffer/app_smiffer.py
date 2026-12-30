@@ -21,6 +21,7 @@ class AppSmiffer(vg.AppSubcommand):
         self.folder_out: Path
         self.path_traj: Path
         self.nproc: int
+        self.nchunks: int
 
         self.paths_out: dict[str, Path]
         self.keys_out: dict[str, str]
@@ -47,6 +48,7 @@ class AppSmiffer(vg.AppSubcommand):
             default = smf.PATH_STRUCT.parent
         )
         self.nproc = max(1, self.main.arg_int("nproc"))
+        self.nchunks = max(1, self.main.arg_int("nchunks"))
         self.do_pack_output = self.main.arg_toggle("pack")
 
         self._handle_params_configs()
@@ -68,6 +70,7 @@ class AppSmiffer(vg.AppSubcommand):
 
         self.paths_out, self.keys_out = self._get_paths_keys_out(self.folder_out)
         self.mm.enforce_cmap_output |= self.do_pack_output
+        self._assert_chunks()
 
 
     # --------------------------------------------------------------------------
@@ -156,39 +159,25 @@ class AppSmiffer(vg.AppSubcommand):
 
     # --------------------------------------------------------------------------
     def _process_grids(self):
+        def compute(kind: str, smif: "smf.Smif|None", trim_key: str):
+            """`smif = None` means `self.grid_smif` is already populated (APBS)."""
+            if smif is not None: smif.populate_grid(self.grid_smif)
+            self.trimmer.trim(self.grid_smif, trim_key)
+            smf.Smif.save_data(self.grid_smif, mm, self.paths_out[kind], self.keys_out[kind])
+
+
         def run_with_trim_large():
             """Note that APBS should always be the first SMIF executed (in case it needs to instantiate `self.grid_smif`'s internal array)"""
             if vg.CFG.smif_apbs:
                 smf.SmifAPBS(mm).populate_grid(self.grid_smif)
-                self.trimmer.trim(self.grid_smif, "large")
-                path_out, key_out = self.paths_out["apbs"], self.keys_out["apbs"]
-                smf.Smif.save_data(self.grid_smif, mm, path_out, key_out)
+                compute("apbs", None, "large")
 
 
         def run_with_trim_mid():
-            if vg.CFG.smif_hphob:
-                smf.SmifHydrophobic(mm).populate_grid(self.grid_smif)
-                self.trimmer.trim(self.grid_smif, "mid")
-                path_out, key_out = self.paths_out["hphob"], self.keys_out["hphob"]
-                smf.Smif.save_data(self.grid_smif, mm, path_out, key_out)
-
-            if vg.CFG.smif_hba:
-                smf.SmifHBAccepts(mm).populate_grid(self.grid_smif)
-                self.trimmer.trim(self.grid_smif, "mid")
-                path_out, key_out = self.paths_out["hba"], self.keys_out["hba"]
-                smf.Smif.save_data(self.grid_smif, mm, path_out, key_out)
-
-            if vg.CFG.smif_hbd:
-                smf.SmifHBDonors(mm).populate_grid(self.grid_smif)
-                self.trimmer.trim(self.grid_smif, "mid")
-                path_out, key_out = self.paths_out["hbd"], self.keys_out["hbd"]
-                smf.Smif.save_data(self.grid_smif, mm, path_out, key_out)
-
-            if vg.CFG.smif_stk:
-                smf.SmifStacking(mm).populate_grid(self.grid_smif)
-                self.trimmer.trim(self.grid_smif, "mid")
-                path_out, key_out = self.paths_out["stk"], self.keys_out["stk"]
-                smf.Smif.save_data(self.grid_smif, mm, path_out, key_out)
+            if vg.CFG.smif_hphob: compute("hphob", smf.SmifHydrophobic(mm), "mid")
+            if vg.CFG.smif_hba:   compute("hba",   smf.SmifHBAccepts(mm),   "mid")
+            if vg.CFG.smif_hbd:   compute("hbd",   smf.SmifHBDonors(mm),    "mid")
+            if vg.CFG.smif_stk:   compute("stk",   smf.SmifStacking(mm),    "mid")
 
             if vg.CFG.trim_save:
                 self.trimmer.run_for_saving("mid")
@@ -196,19 +185,19 @@ class AppSmiffer(vg.AppSubcommand):
                 if mask is None:
                     print(fy.Color.red("WARNING: ") + "Trimming mask was requested to be saved, but it is None. Skipping.")
                 else:
-                    path_out, key_out = self.paths_out["trim"], self.keys_out["trim"]
-                    smf.Smif.save_data(~mask, mm, path_out, key_out) # save the points that are NOT trimmed
+                    smf.Smif.save_data(~mask, mm, self.paths_out["trim"], self.keys_out["trim"]) # save the points that are NOT trimmed
 
 
         def run_with_trim_small():
-            if vg.CFG.smif_hphil:
-                smf.SmifHydrophilic(mm).populate_grid(self.grid_smif)
-                self.trimmer.trim(self.grid_smif, "small")
-                path_out, key_out = self.paths_out["hphil"], self.keys_out["hphil"]
-                smf.Smif.save_data(self.grid_smif, mm, path_out, key_out)
+            if vg.CFG.smif_hphil: compute("hphil", smf.SmifHydrophilic(mm), "small")
 
 
         mm = self._current_mol_system()
+        if self.nchunks > 1:
+            smf.SlabRunner(self, mm).run()
+            vg.TMP_APBS_CONTENT_PQR = ""
+            return
+
         self.trimmer = smf.Trimmer(mm)
 
         self.grid_smif = vg.Grid(mm.box, init_grid = not vg.CFG.smif_apbs)
@@ -364,6 +353,18 @@ class AppSmiffer(vg.AppSubcommand):
         if any(
             box != smf.BOXES_ENFORCED[0] for box in smf.BOXES_ENFORCED
         ): print_warning()
+
+
+    # --------------------------------------------------------------------------
+    def _assert_chunks(self):
+        """Cavities and RNDS trimming need the whole grid at once, so they can't be computed per chunk."""
+        if self.nchunks == 1: return
+        if smf.Trimmer.should_do_cavities(): self.main.help_and_exit(1,
+            "--chunks can't be used with cavities (TRIM_CAVITIES, CAV_SAVE, CAV_WEIGHT). Disable them or use --chunks 1."
+        )
+        if self.mm.do_use_sphere and vg.CFG.trim_rnds: self.main.help_and_exit(1,
+            "--chunks can't be used with TRIM_RNDS. Disable it or use --chunks 1."
+        )
 
 
     # --------------------------------------------------------------------------

@@ -27,8 +27,10 @@ class Kernel:
         ##### infer the position where to stamp the kernel at the big grid
         ##### the following numpy arrays are of dimension (3,)
         stamp_orig = center_stamp_at - self.deltas * self.kernel_res / 2
-        rel_orig = stamp_orig - grid.box.min_coords
-        idx_start = np.round(rel_orig / self.deltas).astype(int)
+        box = grid.box
+        origin = box.min_coords if box.parent is None else box.parent.min_coords # chunks round on the parent's lattice, so they match the full grid exactly
+        rel_orig = stamp_orig - origin
+        idx_start = np.round(rel_orig / self.deltas).astype(int) - box.idx_offset
         idx_end = idx_start + self.kernel_res
 
         ##### skip cases where the kernel would be stamped outside the big grid
