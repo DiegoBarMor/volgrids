@@ -225,6 +225,9 @@ coordset #1 pauseFrames 5; vseries play #2 pauseFrames 5; vseries play #3 pauseF
 coordset stop #1; vseries stop #2
 ```
 
+### Molecular visualizer plugins (WIP)
+Plugins for SMIF calculations are available for VMD, PyMol and ChimeraX [here](https://github.com/DiegoBarMor/smiffer-plugins).
+
 
 #### Smooth Trajectories
 1) Load the PDB and the trajectory files into it ChimeraX (e.g. drag the files into the window).

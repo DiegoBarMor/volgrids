@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.2.0] - 2026-12-30
+- Added possibility to perform SMIF calculations in *chunks* (less memory usage but longer calculation times).
+
+
 ## [1.1.3] - 2026-11-30
 - Updated `freyacli` and `molutils` vendors.
 - Quoted function annotations to prevent issues with Python 3.11.

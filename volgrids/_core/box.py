@@ -15,8 +15,8 @@ class Box:
         self.deltas     : np.ndarray[float] # spacing between grid point in each dimension (in armstrong)
         self.cog        : np.ndarray[float] # center of geometry of the bounding box
         self.radius     : float             # (maximum) radius of the bounding box
-        self.info       : vg.BoxInfo
-        self.parent     : Box|None = None             # set for chunks of a bigger box (see `subbox_z`)
+        self.info       : "vg.BoxInfo"
+        self.parent     : "Box|None" = None # set for chunks of a bigger box (see `subbox_z`)
         self.idx_offset : np.ndarray[int] = np.zeros(3, dtype = int) # index of this box's origin in `parent`
 
         if not do_init: return # useful if values are to be set immediately after the Box initialization

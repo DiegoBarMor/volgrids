@@ -36,6 +36,7 @@
 * check whether the trimmer can still be saved when no smifs are calculated.
 * MDAnalysis struggles when parsing certain PQR files e.g. when coordinates are large number so that there is no space in between the columns.
 * improve rotations in the cavity finder (rotate the structure instead of the occupancy grid)
+* add ADE GUA URA CYT as nucleotide synonyms
 
 
 <!-- ----------------------------------------------------------------------- -->
@@ -48,6 +49,7 @@
 * bypass the "large grid" warning when processing an existing large grid with VGTools.
 * add tests for BIN format and for "segment".
 * let "vgtools summary" receive multiple input files.
+* when performing "vgtools summary" on a CMAP, it would be nice to limit the amount of grids summarized.
 
 
 <!-- ----------------------------------------------------------------------- -->

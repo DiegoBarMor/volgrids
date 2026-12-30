@@ -23,7 +23,7 @@ class SlabRunner:
 
         ### (kind, smif, trim key) in the same order as `AppSmiffer._process_grids`.
         ### smif is None for "apbs" (interpolated per slab from `self.apbs`) and "trim" (the mask itself is saved)
-        self.jobs: list[tuple[str, smf.Smif|None, str]] = []
+        self.jobs: "list[tuple[str, smf.Smif|None, str]]" = []
         self.apbs: "vg.Grid" = None
         if vg.CFG.smif_apbs:
             self.apbs = smf.SmifAPBS(mm).load()
@@ -37,7 +37,7 @@ class SlabRunner:
             else: print(fy.Color.red("WARNING: ") + "Trimming mask was requested to be saved, but it is None. Skipping.")
         if vg.CFG.smif_hphil: self.jobs.append(("hphil", smf.SmifHydrophilic(mm), "small"))
 
-        self.writers: dict[str, vg.GridSlabWriter] = {}
+        self.writers: "dict[str, vg.GridSlabWriter]" = {}
         for kind, _, _ in self.jobs:
             fmt, key = smf.Smif.get_out_fmt_key(mm, app.keys_out[kind])
             self.writers[kind] = vg.GridSlabWriter(app.paths_out[kind], fmt, self.box, key)
