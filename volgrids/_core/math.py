@@ -120,12 +120,23 @@ class Math:
 
     # --------------------------------------------------------------------------
     @staticmethod
-    def interpolate_3d(x0, y0, z0, data_0, new_coords) -> np.ndarray:
+    def interpolate_3d(x0, y0, z0, data_0, new_x, new_y, new_z, max_points = 2**21) -> np.ndarray:
+        """
+        input:  `new_x, new_y, new_z` as returned by `np.ogrid` (shapes (xres,1,1), (1,yres,1), (1,1,zres))
+        output: (xres, yres, zres)
+        Evaluated in batches of x-planes (at most ~`max_points` points each) to bound the peak memory.
+        """
         from scipy import interpolate
 
-        return interpolate.RegularGridInterpolator(
+        interp = interpolate.RegularGridInterpolator(
             (x0, y0, z0), data_0, bounds_error = False, fill_value = 0
-        )(new_coords).T
+        )
+        xres, yres, zres = new_x.shape[0], new_y.shape[1], new_z.shape[2]
+        out = np.empty((xres, yres, zres), dtype = vg.FLOAT_DTYPE)
+        step = max(1, max_points // (yres * zres))
+        for i in range(0, xres, step):
+            out[i:i+step] = interp(np.stack(np.broadcast_arrays(new_x[i:i+step], new_y, new_z), axis = -1))
+        return out
 
     # --------------------------------------------------------------------------
     @staticmethod

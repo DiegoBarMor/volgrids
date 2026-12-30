@@ -164,7 +164,7 @@ class GridIO:
         grid_size = np.prod(grid_data.shape)
         dx_rows = grid_size // 3
 
-        truncated_arr, extra_arr = np.split(grid_data.flatten(), [3*dx_rows])
+        truncated_arr, extra_arr = np.split(grid_data.ravel(), [3*dx_rows]) # ravel: no copy, so a memmap is streamed (GridSlabWriter)
         data_out = truncated_arr.reshape(dx_rows, 3)
         last_row = extra_arr.reshape(1, len(extra_arr))
 
@@ -245,53 +245,75 @@ class GridIO:
     # --------------------------------------------------------------------------
     @classmethod
     def write_cmap(cls, path_cmap: str|Path, data: "vg.Grid", key: str) -> None:
-        import h5py
+        path_cmap = Path(path_cmap)
+        cls.confirm_overwrite(path_cmap)
+
+        with cls.cmap_lock(), cls._open_cmap(path_cmap) as parser:
+            frame = cls._cmap_frame(parser, key, data.box)
+            framedata = frame.create_dataset(
+                "data_zyx", data = data.arr.transpose(2,1,0), dtype = vg.FLOAT_DTYPE,
+                compression = "gzip", compression_opts = vg.CFG.out_cmap_compression
+            )
+            cls._cmap_attrs(framedata, "CARRAY")
+
+
+    # --------------------------------------------------------------------------
+    @staticmethod
+    def cmap_lock():
+        """MP_CMAP_LOCK serializes concurrent CMAP writes (trajectory MP, parallel `--chunks`)"""
         import contextlib
+        return contextlib.nullcontext() if vg.MP_CMAP_LOCK is None else vg.MP_CMAP_LOCK
+
+
+    # --------------------------------------------------------------------------
+    @staticmethod
+    def _cmap_attrs(group, c = "GROUP"):
+        group.attrs["CLASS"] = np.bytes_(c)
+        group.attrs["TITLE"] = np.bytes_("")
+        group.attrs["VERSION"] = np.bytes_("1.0")
+
+
+    # --------------------------------------------------------------------------
+    @classmethod
+    def _open_cmap(cls, path_cmap: Path):
+        """Open a CMAP file in append mode, creating it first if needed. Call it while holding `cmap_lock`."""
+        import h5py
 
         ### imitate the Chimera cmap format, as "specified" in this sample:
         ### https://github.com/RBVI/ChimeraX/blob/develop/testdata/cell15_timeseries.cmap
-        def _add_generic_attrs(group, c = "GROUP"):
-            group.attrs["CLASS"] = np.bytes_(c)
-            group.attrs["TITLE"] = np.bytes_("")
-            group.attrs["VERSION"] = np.bytes_("1.0")
-
-        path_cmap = Path(path_cmap)
-        cls.confirm_overwrite(path_cmap)
         path_cmap.parent.mkdir(parents = True, exist_ok = True)
+        if not path_cmap.exists():
+            with h5py.File(path_cmap, 'w') as h5:
+                h5.attrs["PYTABLES_FORMAT_VERSION"] = np.bytes_("2.0")
+                h5.attrs["volgrids_command"] = np.bytes_(vg.LAUNCH_COMMAND)
+                h5.attrs["volgrids_launch_time"] = np.bytes_(vg.LAUNCH_TIME)
+                cls._cmap_attrs(h5)
 
-        ### MP_CMAP_LOCK serializes concurrent writes when running trajectory MP
-        lock_ctx = contextlib.nullcontext() if vg.MP_CMAP_LOCK is None else vg.MP_CMAP_LOCK
-        with lock_ctx:
-            if not path_cmap.exists():
-                with h5py.File(path_cmap, 'w') as h5:
-                    h5.attrs["PYTABLES_FORMAT_VERSION"] = np.bytes_("2.0")
-                    h5.attrs["volgrids_command"] = np.bytes_(vg.LAUNCH_COMMAND)
-                    h5.attrs["volgrids_launch_time"] = np.bytes_(vg.LAUNCH_TIME)
-                    _add_generic_attrs(h5)
+                chim = h5.create_group("Chimera")
+                cls._cmap_attrs(chim)
 
-                    chim = h5.create_group("Chimera")
-                    _add_generic_attrs(chim)
+        return h5py.File(path_cmap, 'a')
 
-            with h5py.File(path_cmap, 'a') as parser:
-                chim = parser["Chimera"]
-                if key in chim.keys():
-                    frame = chim[key]
-                    if "data_zyx" in frame.keys():
-                        del frame["data_zyx"]
-                else:
-                    frame = parser.create_group(f"/Chimera/{key}")
-                    frame.attrs["chimera_map_version"] = np.int64(1)
-                    frame.attrs["chimera_version"] = np.bytes_(b'1.12_b40875')
-                    frame.attrs["name"] = np.bytes_(key)
-                    frame.attrs["origin"] = data.box.min_coords.astype(vg.FLOAT_DTYPE)
-                    frame.attrs["step"] = data.box.deltas.astype(vg.FLOAT_DTYPE)
-                    _add_generic_attrs(frame)
 
-                framedata = frame.create_dataset(
-                    "data_zyx", data = data.arr.transpose(2,1,0), dtype = vg.FLOAT_DTYPE,
-                    compression = "gzip", compression_opts = vg.CFG.out_cmap_compression
-                )
-                _add_generic_attrs(framedata, "CARRAY")
+    # --------------------------------------------------------------------------
+    @classmethod
+    def _cmap_frame(cls, parser, key: str, box: "vg.Box"):
+        """Return the group `/Chimera/{key}` (created if needed) without its `data_zyx` dataset."""
+        chim = parser["Chimera"]
+        if key in chim.keys():
+            frame = chim[key]
+            if "data_zyx" in frame.keys():
+                del frame["data_zyx"]
+            return frame
+
+        frame = parser.create_group(f"/Chimera/{key}")
+        frame.attrs["chimera_map_version"] = np.int64(1)
+        frame.attrs["chimera_version"] = np.bytes_(b'1.12_b40875')
+        frame.attrs["name"] = np.bytes_(key)
+        frame.attrs["origin"] = box.min_coords.astype(vg.FLOAT_DTYPE)
+        frame.attrs["step"] = box.deltas.astype(vg.FLOAT_DTYPE)
+        cls._cmap_attrs(frame)
+        return frame
 
 
     # ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ OTHER I/O UTILITIES
