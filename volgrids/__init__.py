@@ -26,7 +26,8 @@ from ._data.known_configs import KNOWN_CONFIGS
 from ._misc.timer import Timer
 
 from ._parsers.parser_ini import ParserIni
-from ._parsers.grid_io import GridIO, GridSlabWriter
+from ._parsers.grid_io import GridIO
+from ._parsers.grid_slab_writer import GridSlabWriter
 from ._parsers.number_lists import NumberLists
 
 from .apbs.apbs_subprocess import APBSSubprocess

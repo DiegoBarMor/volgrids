@@ -58,7 +58,7 @@ class SlabRunner:
             _RUNNER = self
             try:
                 with ctx.Pool(self.nproc) as pool:
-                    stats = pool.starmap(_run_slab_worker, self.slabs, chunksize = 1)
+                    stats = pool.starmap(SlabRunner._run_slab_worker, self.slabs, chunksize = 1)
             finally:
                 vg.MP_CMAP_LOCK = None
                 _RUNNER = None
@@ -92,9 +92,10 @@ class SlabRunner:
         return stats
 
 
-# //////////////////////////////////////////////////////////////////////////////
-def _run_slab_worker(k0: int, k1: int) -> dict[str, tuple]:
-    return _RUNNER.run_slab(k0, k1)
+    # --------------------------------------------------------------------------
+    @staticmethod
+    def _run_slab_worker(k0: int, k1: int) -> dict[str, tuple]:
+        return _RUNNER.run_slab(k0, k1)
 
 
 # //////////////////////////////////////////////////////////////////////////////
